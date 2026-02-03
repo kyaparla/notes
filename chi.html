@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Log Management Modernization Roadmap</title>
+    <style>
+        :root {
+            --primary-color: #1a73e8;
+            --secondary-color: #f8f9fa;
+            --accent-color: #34a853;
+            --warning-color: #ea4335;
+            --text-primary: #202124;
+            --text-secondary: #5f6368;
+            --border-color: #dadce0;
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.6;
+        }
+        body {
+            margin: 0;
+            padding: 20px;
+            color: var(--text-primary);
+            background-color: #fff;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        header {
+            border-bottom: 3px solid var(--primary-color);
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+        h1 {
+            color: var(--primary-color);
+            margin-bottom: 10px;
+        }
+        .executive-summary {
+            background-color: var(--secondary-color);
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+            border-left: 4px solid var(--accent-color);
+        }
+        .phase-card {
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            transition: transform 0.2s;
+        }
+        .phase-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        .architecture-diagram {
+            background-color: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 30px 0;
+            text-align: center;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        th, td {
+            border: 1px solid var(--border-color);
+            padding: 12px;
+            text-align: left;
+        }
+        th {
+            background-color: var(--secondary-color);
+            color: var(--primary-color);
+        }
+        .cost-savings {
+            background-color: #e8f5e9;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .timeline {
+            position: relative;
+            padding-left: 30px;
+            margin: 30px 0;
+        }
+        .timeline::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background-color: var(--primary-color);
+        }
+        .timeline-item {
+            position: relative;
+            margin-bottom: 30px;
+        }
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: -33px;
+            top: 5px;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background-color: var(--primary-color);
+        }
+        .footer {
+            margin-top: 50px;
+            padding-top: 20px;
+            border-top: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            font-size: 0.9em;
+        }
+        @media print {
+            body { padding: 0; }
+            .phase-card { break-inside: avoid; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Log Management Modernization Roadmap</h1>
+        <p><strong>Principle Engineer Proposal</strong> | Monitoring Platform Modernization</p>
+        <p>Target: 50TB/day log ingestion with >70% cost reduction</p>
+    </header>
+
+    <div class="executive-summary">
+        <h2>📊 Executive Summary</h2>
+        <p>This proposal outlines a strategic migration from Splunk to a modern, cost-optimized log management platform targeting <strong>>70% reduction in total cost of ownership</strong> while solving critical limitations around cost, data verbosity, and field-level access control. The phased plan begins with a controlled POC for <strong>6 TB/day of network data</strong>, building team expertise before scaling to the end-state architecture capable of <strong>50 TB/day</strong>.</p>
+    </div>
+
+    <div class="architecture-diagram">
+        <h3>Architecture Overview</h3>
+        <div style="display: flex; justify-content: center; flex-wrap: wrap; gap: 20px; margin: 20px 0;">
+            <div style="background: #e3f2fd; padding: 15px; border-radius: 5px; min-width: 150px;">
+                <strong>1. Collection</strong><br>OTel Collector
+            </div>
+            <div style="background: #f3e5f5; padding: 15px; border-radius: 5px; min-width: 150px;">
+                <strong>2. Buffer</strong><br>Kafka
+            </div>
+            <div style="background: #e8f5e8; padding: 15px; border-radius: 5px; min-width: 150px;">
+                <strong>3. Processing</strong><br>Cribl/Vector
+            </div>
+            <div style="background: #fff3e0; padding: 15px; border-radius: 5px; min-width: 150px;">
+                <strong>4. Storage</strong><br>ClickHouse
+            </div>
+            <div style="background: #fce4ec; padding: 15px; border-radius: 5px; min-width: 150px;">
+                <strong>5. Visualization</strong><br>Grafana OSS
+            </div>
+        </div>
+    </div>
+
+    <h2>🎯 Core Design Philosophy</h2>
+    <p><strong>"Structure on Write" Principle:</strong> High-cardinality, frequently filtered fields (host, service, severity, http_status) stored as dedicated ClickHouse columns. Complete original log stored in compressed `_raw` column. PII redaction and field extraction occur in the processing layer <strong>before</strong> storage.</p>
+
+    <h2>🚀 Implementation Roadmap</h2>
+    
+    <div class="phase-card">
+        <h3>Phase 1: Foundation & POC (Months 1-6)</h3>
+        <p><strong>Scope:</strong> 6 TB/day of network device logs (syslog, NetFlow, firewall logs)</p>
+        <ul>
+            <li>Design pipeline & table schemas for network data</li>
+            <li>Deploy ClickHouse cluster using Altinity K8s Operator (6-node: 3 shards × 2 replicas)</li>
+            <li>Build OTel → Kafka → Cribl/Vector → ClickHouse pipeline</li>
+            <li>Rebuild top 10 network dashboards in Grafana</li>
+        </ul>
+        <p><strong>Success Metrics:</strong> >75% storage cost reduction vs Splunk, queries < 2s, team operational on ClickHouse</p>
+    </div>
+
+    <div class="phase-card">
+        <h3>Phase 2: Pilot & Scaling (Months 7-18)</h3>
+        <p><strong>Scope:</strong> Onboard 2-3 application teams (+ ~8 TB/day), implement field-level RBAC</p>
+        <ul>
+            <li>Create self-service onboarding templates (Terraform)</li>
+            <li>Implement field-level RBAC using Cribl PII masking + ClickHouse grants/views</li>
+            <li>Optimize queries with materialized views</li>
+            <li>Document patterns and best practices</li>
+        </ul>
+    </div>
+
+    <div class="phase-card">
+        <h3>Phase 3: Enterprise Scale (Months 19-30)</h3>
+        <p><strong>Scope:</strong> Scale to 50 TB/day, implement tiered storage</p>
+        <ul>
+            <li>Deploy federated ClickHouse clusters by data domain</li>
+            <li>Implement tiered storage (hot → S3) for 60% additional savings</li>
+            <li>Establish chargeback model based on cluster consumption</li>
+            <li>Full platform-as-a-service offering</li>
+        </ul>
+    </div>
+
+    <h2>💡 ClickHouse Strategic Evaluation</h2>
+    
+    <h3>Why ClickHouse for 50TB/Day Log Analytics</h3>
+    <table>
+        <tr>
+            <th>Capability</th>
+            <th>Advantage</th>
+            <th>Impact</th>
+        </tr>
+        <tr>
+            <td><strong>Storage & Compression</strong></td>
+            <td>Columnar storage with specialized codecs (5-10× compression)</td>
+            <td>Drives >70% cost savings vs Splunk</td>
+        </tr>
+        <tr>
+            <td><strong>Query Performance</strong></td>
+            <td>MPP + vectorized execution on columns</td>
+            <td>Sub-second aggregations for dashboards/alerts</td>
+        </tr>
+        <tr>
+            <td><strong>Scalability</strong></td>
+            <td>Native sharding & replication via Altinity K8s Operator</td>
+            <td>Linear scaling from 6TB to 50TB/day</td>
+        </tr>
+    </table>
+
+    <h3>ClickHouse vs. Alternatives for Log Analytics</h3>
+    <table>
+        <tr>
+            <th>Tool</th>
+            <th>Best For</th>
+            <th>Cost Model</th>
+            <th>Our Use Case Fit</th>
+        </tr>
+        <tr>
+            <td><strong>ClickHouse</strong></td>
+            <td>Analytics on structured logs, time-series aggregations</td>
+            <td>Low storage cost (hardware + support)</td>
+            <td><strong>PRIMARY STORAGE</strong> for 95% of operational queries</td>
+        </tr>
+        <tr>
+            <td>Splunk (Current)</td>
+            <td>Ad-hoc investigative searches, full-text</td>
+            <td>High licensing per GB ingested</td>
+            <td>Cost-prohibitive at 50TB/day scale</td>
+        </tr>
+        <tr>
+            <td>Loki</td>
+            <td>Developer debugging, label-based search</td>
+            <td>Low storage cost</td>
+            <td>Potential complement for raw log search (not primary)</td>
+        </tr>
+    </table>
+
+    <div class="cost-savings">
+        <h3>💰 Financial Analysis</h3>
+        <p><strong>Initial Investment (POC Phase):</strong></p>
+        <ul>
+            <li>Platform Engineering: 3 FTE for 6 months</li>
+            <li>Infrastructure Capex: ~$120k for K8s capacity</li>
+            <li>Altinity Support: ~$60k/year</li>
+        </ul>
+        <p><strong>Annual Cost Avoidance at 50TB/Day Scale:</strong></p>
+        <ul>
+            <li>Splunk License Avoidance: <strong>$8-12M/year</strong></li>
+            <li>New Platform Run Cost: ~$1-2M/year</li>
+            <li><strong>Net Annual Savings: $6-10M+</strong></li>
+        </ul>
+    </div>
+
+    <h2>⚠️ Critical Success Factors</h2>
+    <div class="timeline">
+        <div class="timeline-item">
+            <h4>Schema Discipline</h4>
+            <p><strong>Risk:</strong> Cultural shift from unstructured to structured logging</p>
+            <p><strong>Mitigation:</strong> Provide excellent developer tooling (pre-configured pipelines, Terraform modules)</p>
+        </div>
+        <div class="timeline-item">
+            <h4>Managing Raw Log Column</h4>
+            <p><strong>Risk:</strong> Uncontrolled `_raw` column growth degrades performance</p>
+            <p><strong>Mitigation:</strong> Aggressive ZSTD compression, governance policy to promote fields to columns</p>
+        </div>
+        <div class="timeline-item">
+            <h4>Operational Expertise</h4>
+            <p><strong>Risk:</strong> ClickHouse operational learning curve</p>
+            <p><strong>Mitigation:</strong> 6-month POC as paid learning period, Altinity support & training</p>
+        </div>
+    </div>
+
+    <h2>🎯 Immediate Next Steps (30 Days)</h2>
+    <ol>
+        <li>Form core team (platform, data, network engineers)</li>
+        <li>Stand up POC environment in K8s dev namespace</li>
+        <li>Deploy Altinity Operator + ClickHouse test cluster</li>
+        <li>Conduct schema workshop with network team</li>
+        <li>Define Phase 1 success metrics and KPIs</li>
+    </ol>
+
+    <div class="footer">
+        <p><strong>Document Version:</strong> 2.0 | <strong>Date:</strong> March 2024</p>
+        <p><strong>Target Architecture:</strong> OTel → Kafka → Cribl/Vector → ClickHouse → Grafana</p>
+        <p><strong>Design Principle:</strong> Structure on Write with column-optimized storage + compressed `_raw` fallback</p>
+    </div>
+</body>
+</html>
